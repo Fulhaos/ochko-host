@@ -164,25 +164,38 @@ class _HostScreenState extends State<HostScreen> {
 
   int get _availCount => _fullPool.where((q) => !_usedIds.contains(q.id)).length;
   Future<void> _startServer() async {
-    String? ip;
     try {
-      ip = await NetworkInfo().getWifiIP();
-    } catch (_) {}
-    if (ip == null || ip.isEmpty) {
-      for (var iface in await NetworkInterface.list()) {
+      String ip = '127.0.0.1';
+      final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
+      for (var iface in interfaces) {
         for (var addr in iface.addresses) {
-          if (addr.type == InternetAddressType.IPv4 && !addr.isLoopback) {
+          if (!addr.isLoopback && (addr.address.startsWith('192.168.') || addr.address.startsWith('10.') || addr.address.startsWith('172.'))) {
             ip = addr.address;
             break;
           }
         }
+        if (ip != '127.0.0.1') break;
       }
-    }
-    ip ??= '127.0.0.1';
-    _server = await HttpServer.bind(InternetAddress.anyIPv4, 8080);
-    _serverUrl = 'http://$ip:8080';
-    _isRunning = true;
-    setState(() {});
+
+      int chosenPort = 8080;
+      for (var p in) {
+        try {
+          _server = await HttpServer.bind(InternetAddress.anyIPv4, p);
+          chosenPort = _server!.port;
+          break;
+        } catch (_) {}
+      }
+
+      if (_server == null) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Не удалось открыть локальный порт')));
+        }
+        return;
+      }
+
+      _serverUrl = 'http://$ip:$chosenPort';
+      _isRunning = true;
+      setState(() {});
 
     _server!.listen((HttpRequest req) async {
       if (WebSocketTransformer.isUpgradeRequest(req)) {
@@ -194,6 +207,11 @@ class _HostScreenState extends State<HostScreen> {
         await req.response.close();
       }
     });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Ошибка запуска: $e')));
+      }
+    }
   }
 
   void _handleSocket(WebSocket ws) {
