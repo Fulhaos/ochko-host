@@ -15,7 +15,7 @@ jobs:
           flutter-version: '3.24.0'
           channel: 'stable'
       - name: Generate Android wrapper
-        run: flutter create --platforms=android --org com.ochko.game .
+        run: flutter create --platforms=android --project-name smart_ochko --org com.ochko.game .
       - name: Patch AndroidManifest for Cleartext HTTP
         run: |
           sed -i 's/<application/<application android:usesCleartextTraffic="true"/g' android/app/src/main/AndroidManifest.xml
