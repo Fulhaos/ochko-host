@@ -178,14 +178,13 @@ class _HostScreenState extends State<HostScreen> {
       }
 
       int chosenPort = 8080;
-      final ports = List<int>.of(<int>{8080, 8081, 8888, 9090});
-      for (var p in ports) {
-        try {
-          _server = await HttpServer.bind(InternetAddress.anyIPv4, p);
-          chosenPort = _server!.port;
-          break;
-        } catch (_) {}
+      try {
+        _server = await HttpServer.bind(InternetAddress.anyIPv4, 8080);
+      } catch (_) {
+        _server = await HttpServer.bind(InternetAddress.anyIPv4, 0);
       }
+      chosenPort = _server!.port;
+
 
       if (_server == null) {
         if (mounted) {
