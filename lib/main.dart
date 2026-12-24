@@ -75,6 +75,7 @@ class PlayerModel {
   int bet = 0;
   bool folded = false;
   bool stood = false;
+  int openedCount = 0;
   bool actedInBet = false;
   bool answeredCurrent = false;
   List<QuestionItem> questions = [];
@@ -96,7 +97,17 @@ class _HostScreenState extends State<HostScreen> {
   HttpServer? _server;
   String _serverUrl = '';
   bool _isRunning = false;
-  bool _showQr = true;
+  bool _showQr = false;
+  int revealedQuestions = 0;
+
+  static const Map<String, String> phaseTitles = {
+  'LOBBY': 'Ожидание игроков',
+  'SHARED_1': '1-й общий вопрос',
+  'SHARED_2': '2-й общий вопрос',
+  'DRAW': 'Добор личных вопросов',
+  'BETTING': 'Торги',
+  'SHOWDOWN': 'Вскрытие',
+};
 
   String _chipMode = 'virtual';
   int _startStack = 1000;
@@ -263,6 +274,7 @@ class _HostScreenState extends State<HostScreen> {
       p.bet = 0;
       p.folded = (_chipMode == 'virtual' && p.stack <= 0);
       p.stood = false;
+      p.openedCount = 0;
       p.questions = [];
       p.drafts = {};
       p.answeredCurrent = false;
@@ -410,6 +422,26 @@ class _HostScreenState extends State<HostScreen> {
     _broadcast();
   }
 
+  void _revealOne() {
+    for (var p in _players) {
+      if (!p.folded && p.openedCount < p.questions.length) {
+        p.openedCount++;
+        _broadcast();
+        return;
+      }
+    }
+  }
+
+  void _revealPlayer() {
+    for (var p in _players) {
+      if (!p.folded && p.openedCount < p.questions.length) {
+        p.openedCount = p.questions.length;
+        _broadcast();
+        return;
+      }
+    }
+  }
+
   void _startShowdown() {
     _phase = 'SHOWDOWN';
     _activeQuestion = null;
@@ -443,23 +475,14 @@ class _HostScreenState extends State<HostScreen> {
     for (int i = 0; i < _players.length; i++) {
       final p = _players[i];
       if (p.socket == null || p.socket!.readyState != WebSocket.open) continue;
-      final safePlayers = _players.map((pl) => {
-        'id': pl.id, 'name': pl.name, 'stack': pl.stack, 'bet': pl.bet,
-        'folded': pl.folded, 'stood': pl.stood, 'qCount': pl.questions.length,
-        'realSum': _phase == 'SHOWDOWN' ? pl.realSum : null,
-        'busted': _phase == 'SHOWDOWN' ? pl.busted : false,
-      }).toList();
-      final myQs = p.questions.map((q) => {
-        'id': q.id, 'q': q.q, 'a': _phase == 'SHOWDOWN' ? q.a : null,
-      }).toList();
-      p.socket!.add(jsonEncode({
-        'chipMode': _chipMode, 'sb': _sb, 'roundNum': _roundNum, 'phase': _phase,
-        'pot': _pot, 'currentBet': _currentBet, 'isMyTurn': i == _turnIdx,
-        'turnName': _turnIdx >= 0 ? _players[_turnIdx].name : '',
-        'activeQId': _activeQuestion?.id, 'myQuestions': myQs, 'myDrafts': p.drafts,
-        'myFolded': p.folded, 'myStack': p.stack, 'myBet': p.bet,
-        'players': safePlayers, 'winnerIds': _winnerIds,
-      }));
+      final safePlayers = _players.map((pl) {
+        final allOpen = _phase == 'SHOWDOWN' && pl.openedCount >= pl.questions.length;
+        return {'id': pl.id, 'name': pl.name, 'stack': pl.stack, 'bet': pl.bet, 'folded': pl.folded, 'stood': pl.stood, 'qCount': pl.questions.length, 'openedCount': pl.openedCount, 'realSum': allOpen ? pl.realSum : null, 'busted': allOpen ? pl.busted : false};
+        }).toList();
+        final myQs = List.generate(p.questions.length, (qi) {
+          final q = p.questions[qi];
+          return {'id': q.id, 'q': q.q, 'a': (_phase == 'SHOWDOWN' && qi < p.openedCount) ? q.a : null};
+      });
     }
   }
 
