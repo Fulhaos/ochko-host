@@ -19,9 +19,9 @@ jobs:
           channel: 'stable'
       - name: Generate Android wrapper
         run: flutter create --platforms=android --project-name smart_ochko --org com.ochko.game .
-      - name: Patch AndroidManifest for Cleartext HTTP
+      - name: Patch AndroidManifest for Internet and Local Network
         run: |
-          sed -i 's/<application/<application android:usesCleartextTraffic="true"/g' android/app/src/main/AndroidManifest.xml
+          sed -i 's/<application/<uses-permission android:name="android.permission.INTERNET"\/><uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"\/><application android:usesCleartextTraffic="true"/g' android/app/src/main/AndroidManifest.xml
       - name: Get dependencies
         run: flutter pub get
       - name: Build APK
