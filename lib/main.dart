@@ -293,10 +293,48 @@ class _HostScreenState extends State<HostScreen> {
       _currentBet = _sb * 2;
     }
     final q1 = _drawQuestion();
+    _firstSharedAns = q1.a;
     _activeQuestion = q1;
     _phase = 'SHARED_1';
     for (var p in _players) {
       if (!p.folded) p.questions.add(q1);
+    }
+    _broadcast();
+  }
+
+  void _rerollQuestion() {
+    if (_activeQuestion == null) return;
+    _usedIds.remove(_activeQuestion!.id);
+    if (_phase == 'SHARED_1') {
+      final q = _drawQuestion();
+      _firstSharedAns = q.a;
+      _activeQuestion = q;
+      for (var p in _players) {
+        p.answeredCurrent = false;
+        if (!p.folded && p.questions.isNotEmpty) {
+          p.drafts.remove(p.questions[0].id);
+          p.questions[0] = q;
+        }
+      }
+    } else if (_phase == 'SHARED_2') {
+      final q = _drawQuestion(19 - _firstSharedAns);
+      _activeQuestion = q;
+      for (var p in _players) {
+        p.answeredCurrent = false;
+        if (!p.folded && p.questions.length >= 2) {
+          p.drafts.remove(p.questions[1].id);
+          p.questions[1] = q;
+        }
+      }
+    } else if (_phase == 'DRAW' && _turnIdx >= 0) {
+      final p = _players[_turnIdx];
+      if (p.questions.isNotEmpty) {
+        final q = _drawQuestion();
+        _activeQuestion = q;
+        p.answeredCurrent = false;
+        p.drafts.remove(p.questions.last.id);
+        p.questions[p.questions.length - 1] = q;
+      }
     }
     _broadcast();
   }
@@ -319,7 +357,7 @@ class _HostScreenState extends State<HostScreen> {
 
   void _nextStep() {
     if (_phase == 'SHARED_1') {
-      final q2 = _drawQuestion();
+      final q2 = _drawQuestion(19 - _firstSharedAns);
       _activeQuestion = q2;
       _phase = 'SHARED_2';
       for (var p in _players) {
@@ -699,16 +737,23 @@ class _HostScreenState extends State<HostScreen> {
                   Text(_activeQuestion!.q.replaceAll('{', '«').replaceAll('}', '»'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Text('Правильный ответ: ${_activeQuestion!.a}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.amber)),
+                  const SizedBox(height: 8),
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.amber, side: const BorderSide(color: Colors.amber)),
+                    onPressed: _rerollQuestion,
+                    icon: const Icon(Icons.refresh, size: 18),
+                    label: const Text('Заменить вопрос'),
+                  ),
                 ],
                 const SizedBox(height: 12),
                 if (_phase == 'LOBBY')
                   ElevatedButton(onPressed: _players.length >= 2 ? _startRound : null, child: Text(_players.length >= 2 ? 'Начать 1-й раунд' : 'Нужно минимум 2 игрока')),
-                if (_phase == 'SHARED_1') ElevatedButton(onPressed: _nextStep, child: const Text('Задать 2-й общий вопрос')),
-                if (_phase == 'SHARED_2') ElevatedButton(onPressed: _nextStep, child: const Text('Перейти к добору вопросов')),
+                if (_phase == 'SHARED_1') ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black), onPressed: _nextStep, child: const Text('Задать 2-й общий вопрос', style: TextStyle(fontWeight: FontWeight.bold))),
+                if (_phase == 'SHARED_2') ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black), onPressed: _nextStep, child: const Text('Перейти к добору вопросов', style: TextStyle(fontWeight: FontWeight.bold))),
                 if (_phase == 'DRAW') ...[
                   Text('Сейчас решает: ${_turnIdx >= 0 ? _players[_turnIdx].name : ""}', textAlign: TextAlign.center),
                   const SizedBox(height: 8),
-                  OutlinedButton(onPressed: _startBetting, child: const Text('Перейти к торгам')),
+                  ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF3B82F6), foregroundColor: Colors.white), onPressed: _startBetting, child: const Text('Перейти к торгам', style: TextStyle(fontWeight: FontWeight.bold))),
                 ],
                 if (_phase == 'BETTING') ...[
                   if (_chipMode == 'virtual') Text('Ход торгов: ${_turnIdx >= 0 ? _players[_turnIdx].name : ""}', textAlign: TextAlign.center),
@@ -726,7 +771,7 @@ class _HostScreenState extends State<HostScreen> {
                       Expanded(child: ElevatedButton(onPressed: _revealPlayer, child: const Text('Весь игрок'))),
                       ]),
                     ],
-                  ElevatedButton(onPressed: _startRound, child: const Text('Следующий раунд')),
+                  ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black), onPressed: _startRound, child: const Text('Следующий раунд', style: TextStyle(fontWeight: FontWeight.bold))),
                  ],
               ],
             ),
@@ -760,7 +805,7 @@ class _HostScreenState extends State<HostScreen> {
             color: (idx == _turnIdx || isNextRev) ? const Color(0xFF263349) : null,
             child: ListTile(
               title: Text('${idx == _dealerIdx ? "[D] " : ""}${p.name}'),
-              subtitle: Text(_chipMode == 'virtual' ? 'Стек: ${p.stack} | Ставка: ${p.bet}' : 'Вопросов: ${p.questions.length}'),
+              subtitle: Text(_chipMode == 'virtual' ? 'Стек: ${p.stack}\nСтавка: ${p.bet}' : 'Вопросов: ${p.questions.length}'),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -770,6 +815,7 @@ class _HostScreenState extends State<HostScreen> {
                     children: [
                       Text(status, style: TextStyle(fontWeight: FontWeight.bold, color: p.folded ? Colors.red : Colors.amber)),
                       RichText(text: TextSpan(children: spans)),
+                      Text('Сумма цифр: ${p.drafts.values.fold(0, (a, b) => a + b)}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
                     ],
                   ),
                   IconButton(
@@ -889,7 +935,12 @@ setPad(selQ||s.activeQId,s);document.getElementById('drawCard').classList.toggle
 const bc=document.getElementById('betCard');
 if(!s.myFolded&&s.phase=='BETTING'){bc.classList.remove('hide');document.getElementById('vBet').classList.toggle('hide',s.chipMode!='virtual'||!s.isMyTurn);document.getElementById('rBet').classList.toggle('hide',s.chipMode=='virtual');if(s.chipMode=='virtual'&&s.isMyTurn){const tc=Math.max(0,s.currentBet-s.myBet);document.getElementById('callBtn').textContent=tc?('Колл ('+tc+')'):'Чек';document.getElementById('rInp').value=s.currentBet+s.sb*2;}}else bc.classList.add('hide');
 const sc=document.getElementById('sdCard'),sl=document.getElementById('sdList');
-if(s.phase=='SHOWDOWN'){sc.classList.remove('hide');sl.innerHTML='';s.players.forEach(p=>{const d=document.createElement('div');d.className='q';d.textContent=p.name+': '+(p.folded?'ПАС':(p.realSum+' очков'+(s.winnerIds.includes(p.id)?' 🏆':'')));sl.appendChild(d);});}else sc.classList.add('hide');
+if(s.phase=='SHOWDOWN'){
+  sc.classList.remove('hide');sl.innerHTML='';
+  const ws=s.players.filter(p=>s.winnerIds.includes(p.id));
+  if(ws.length){const w=document.createElement('div');w.className='q';w.style.border='2px solid #f59e0b';w.style.color='#f59e0b';w.style.fontWeight='bold';w.textContent='Победитель: '+ws.map(x=>x.name+' ('+x.realSum+')').join(', ');sl.appendChild(w);}
+  s.players.forEach(p=>{const d=document.createElement('div');d.className='q';let st='';if(p.folded)st='ПАС';else if(p.openedCount>=p.qCount)st=p.realSum==21?(p.realSum+' — ОЧКО!'):(p.realSum>21?(p.realSum+' — ПЕРЕБОР'):(p.realSum+' очков'));else st=p.realSum+' очков ('+p.openedCount+'/'+p.qCount+')';d.textContent=p.name+': '+st;sl.appendChild(d);});
+}else sc.classList.add('hide');
 }
 ${l}/script${g}${l}/body${g}${l}/html${g}''';
   }
