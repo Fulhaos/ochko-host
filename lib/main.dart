@@ -481,7 +481,13 @@ class _HostScreenState extends State<HostScreen> {
         }).toList();
       final myQs = List.generate(p.questions.length, (qi) {
         final q = p.questions[qi];
-        return {'id': q.id, 'q': q.q, 'a': (_phase == 'SHOWDOWN' && qi < p.openedCount) ? q.a : null};
+        final isOpen = _phase == 'SHOWDOWN' && qi < p.openedCount;
+        String safeQ = q.q;
+        if (!isOpen) {
+          safeQ = safeQ.replaceAll(RegExp(r'«[^»]+»'), '«...»');
+          safeQ = safeQ.replaceAll(RegExp(r'\[[^\]]+\]'), '[...]');
+        }
+        return {'id': q.id, 'q': safeQ, 'a': isOpen ? q.a : null};
       });
       final allDone = _phase == 'SHOWDOWN' && _players.every((x) => x.folded || x.openedCount >= x.questions.length);
       p.socket!.add(jsonEncode({
