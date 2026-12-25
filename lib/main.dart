@@ -112,6 +112,7 @@ class _HostScreenState extends State<HostScreen> {
   String _chipMode = 'virtual';
   int _startStack = 1000;
   int _sb = 25;
+  int _sbStep = 25;
   bool _includeMath = true;
 
   int _roundNum = 0;
@@ -280,6 +281,7 @@ class _HostScreenState extends State<HostScreen> {
       p.answeredCurrent = false;
     }
     if (_chipMode == 'virtual' && _players.where((p) => !p.folded).length >= 2) {
+      if (_roundNum > 1 && (_roundNum - 1) % _players.length == 0) _sb += _sbStep;
       _postBlind((_dealerIdx + 1) % _players.length, _sb);
       _postBlind((_dealerIdx + 2) % _players.length, _sb * 2);
       _currentBet = _sb * 2;
@@ -610,12 +612,18 @@ class _HostScreenState extends State<HostScreen> {
                       child: TextFormField(
                         initialValue: '$_sb',
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Малый блайнд'),
-                        onChanged: (v) => _sb = int.tryParse(v) ?? 25,
-                      ),
+                      decoration: const InputDecoration(labelText: 'Малый блайнд'),
+                      onChanged: (v) => _sb = int.tryParse(v) ?? 25,
                     ),
-                  ]),
-                ],
+                  ),
+                ]),
+                TextFormField(
+                  initialValue: '$_sbStep',
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(labelText: 'Прирост блайнда за круг'),
+                  onChanged: (v) => _sbStep = int.tryParse(v) ?? 25,
+                ),
+              ],
                 SwitchListTile(
                   title: const Text('Вопросы на логику и счёт'),
                   value: _includeMath,
@@ -688,7 +696,7 @@ class _HostScreenState extends State<HostScreen> {
                 ],
                 const SizedBox(height: 12),
                 if (_phase == 'LOBBY')
-                  ElevatedButton(onPressed: _players.length >= 2 ? _startRound : null, child: Text(_players.length >= 2 ? 'Начать 1-й раунд' : 'Ждём игроков (мин. 2)')),
+                  ElevatedButton(onPressed: _players.length >= 2 ? _startRound : null, child: Text(_players.length >= 2 ? 'Начать 1-й раунд' : 'Нужно минимум 2 игрока')),
                 if (_phase == 'SHARED_1') ElevatedButton(onPressed: _nextStep, child: const Text('Задать 2-й общий вопрос')),
                 if (_phase == 'SHARED_2') ElevatedButton(onPressed: _nextStep, child: const Text('Перейти к добору вопросов')),
                 if (_phase == 'DRAW') ...[
@@ -760,7 +768,19 @@ class _HostScreenState extends State<HostScreen> {
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, color: Colors.redAccent, size: 20),
-                    onPressed: () { _players.removeAt(idx); _broadcast(); },
+                    onPressed: () => showDialog(
+                      context: context,
+                      builder: (c) => AlertDialog(
+                        title: Text('Удалить ${p.name}?'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Нет')),
+                          TextButton(
+                            onPressed: () { _players.removeAt(idx); _broadcast(); Navigator.pop(c); },
+                            child: const Text('Удалить', style: TextStyle(color: Colors.red)),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -807,12 +827,12 @@ ${l}div id="sdCard" class="card hide"${g}${l}div style="margin-bottom:8px;font-w
 ${l}/div${g}
 ${l}script${g}
 let ws;
-function joinWs(n){localStorage.setItem('ochko_name',n);ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>{ws.send(JSON.stringify({type:'JOIN',name:n}));document.getElementById('login').classList.add('hide');document.getElementById('game').classList.remove('hide');document.getElementById('pName').innerHTML=n+' <span style="font-size:12px;color:#94a3b8;text-decoration:underline;cursor:pointer" onclick="exitRoom()">[Выйти]</span>';};ws.onmessage=e=>render(JSON.parse(e.data));}
+function joinWs(n){localStorage.setItem('ochko_name',n);ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>{ws.send(JSON.stringify({type:'JOIN',name:n}));document.getElementById('login').classList.add('hide');document.getElementById('game').classList.remove('hide');document.getElementById('pName').innerHTML=n+' <span style="font-size:12px;color:#94a3b8;text-decoration:underline;cursor:pointer" onclick="exitRoom()">[Выйти]</span>';};ws.onmessage=e=>render(JSON.parse(e.data));ws.onclose=()=>{setTimeout(()=>{if(localStorage.getItem('ochko_name'))joinWs(n);},2000);};}
 function go(){const n=document.getElementById('nm').value.trim();if(n)joinWs(n);}
 function exitRoom(){localStorage.removeItem('ochko_name');location.reload();}
 window.addEventListener('load',()=>{const saved=localStorage.getItem('ochko_name');if(saved)joinWs(saved);});function ans(qId,v){ws.send(JSON.stringify({type:'DRAFT',qId:qId,val:v}));}
 function act(a,m){ws.send(JSON.stringify({type:'ACTION',action:a,amount:m||0}));}
-let selQ=null;
+let selQ=null,lastQ=null;
 function setPad(id,s){
 const pc=document.getElementById('padCard'),pad=document.getElementById('pad');
 if(!id||s.myFolded||s.phase=='SHOWDOWN'){pc.classList.add('hide');return;}
@@ -824,7 +844,7 @@ document.getElementById('pStack').textContent=s.chipMode=='virtual'?('Стек: 
 const pot=document.getElementById('pot');
 if(s.chipMode=='virtual'&&s.phase!='LOBBY'){pot.classList.remove('hide');pot.textContent='Банк: '+s.pot+' | Ставка: '+s.currentBet;}else pot.classList.add('hide');
 document.getElementById('st').textContent=s.myFolded?'Вы спасовали':(s.phase=='LOBBY'?'Ожидание игроков...':(s.isMyTurn?'ВАШ ХОД!':(s.phaseTitle||s.phase)));
-if(s.activeQId&&!s.myDrafts[s.activeQId])selQ=s.activeQId;
+if(s.activeQId&&s.activeQId!==lastQ){lastQ=s.activeQId;selQ=s.activeQId;}
 const qc=document.getElementById('qCard'),ql=document.getElementById('qList');
 if(s.myQuestions.length){
 qc.classList.remove('hide');ql.innerHTML='';let ds=0;
