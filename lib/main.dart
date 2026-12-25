@@ -154,7 +154,7 @@ class _HostScreenState extends State<HostScreen> {
   List<QuestionItem> _generateMath() {
     final res = <QuestionItem>[];
     const words = {'ПРОГРАММИСТ': 11, 'КОМПЬЮТЕР': 9, 'ТЕЛЕФОН': 7, 'ВИКТОРИНА': 9, 'АЛГОРИТМ': 8, 'БИБЛИОТЕКА': 10};
-    words.forEach((k, v) => res.add(QuestionItem(id: 'mw_$k', q: 'Сколько букв в слове {$k}?', a: v)))
+    words.forEach((k, v) => res.add(QuestionItem(id: 'mw_$k', q: 'Сколько букв в слове {$k}?', a: v)));
     for (int d = 2; d <= 9; d++) {
       int cnt = 0;
       for (int n = 1; n <= 40; n++) {
