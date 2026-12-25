@@ -242,12 +242,12 @@ class _HostScreenState extends State<HostScreen> {
             pm.folded = _phase != 'LOBBY';
             _players.add(pm);
           }
-          _broadcast();
+          ;
         } else if (type == 'DRAFT') {
           final p = _players.firstWhere((e) => e.id == pid);
           p.drafts[msg['qId']] = msg['val'];
           if (_activeQuestion?.id == msg['qId']) p.answeredCurrent = true;
-          _broadcast();
+          ;
         } else if (type == 'ACTION') {
           _processAction(pid, msg['action'], msg['amount'] ?? 0);
         }
@@ -290,7 +290,7 @@ class _HostScreenState extends State<HostScreen> {
     for (var p in _players) {
       if (!p.folded) p.questions.add(q1);
     }
-    _broadcast();
+    ;
   }
 
   void _postBlind(int idx, int amount) {
@@ -318,7 +318,7 @@ class _HostScreenState extends State<HostScreen> {
         p.answeredCurrent = false;
         if (!p.folded) p.questions.add(q2);
       }
-      _broadcast();
+      ;
     } else if (_phase == 'SHARED_2') {
       _phase = 'DRAW';
       _activeQuestion = null;
@@ -327,7 +327,7 @@ class _HostScreenState extends State<HostScreen> {
       }
       _turnIdx = _findNext((_dealerIdx + 2) % _players.length, (p) => !p.folded && !p.stood);
       if (_turnIdx == -1) _startBetting();
-      else _broadcast();
+      else ;
     }
   }
   void _processAction(String pid, String action, int amount) {
@@ -341,7 +341,7 @@ class _HostScreenState extends State<HostScreen> {
         p.questions.add(q);
         p.answeredCurrent = false;
         _activeQuestion = q;
-        _broadcast();
+        ;
       } else if (action == 'STAND') {
         p.stood = true;
         _activeQuestion = null;
@@ -349,7 +349,7 @@ class _HostScreenState extends State<HostScreen> {
         if (next == -1) _startBetting();
         else {
           _turnIdx = next;
-          _broadcast();
+          ;
         }
       }
     } else if (_phase == 'BETTING') {
@@ -357,7 +357,7 @@ class _HostScreenState extends State<HostScreen> {
         if (action == 'FOLD') {
           p.folded = true;
           if (_players.where((x) => !x.folded).length <= 1) _startShowdown();
-          else _broadcast();
+          else ;
         }
         return;
       }
@@ -395,7 +395,7 @@ class _HostScreenState extends State<HostScreen> {
         _startShowdown();
       } else {
         _turnIdx = _findNext((idx + 1) % _players.length, (x) => !x.folded && x.stack > 0 && (!x.actedInBet || x.bet < _currentBet));
-        _broadcast();
+        ;
       }
     }
   }
@@ -479,10 +479,19 @@ class _HostScreenState extends State<HostScreen> {
         final allOpen = _phase == 'SHOWDOWN' && pl.openedCount >= pl.questions.length;
         return {'id': pl.id, 'name': pl.name, 'stack': pl.stack, 'bet': pl.bet, 'folded': pl.folded, 'stood': pl.stood, 'qCount': pl.questions.length, 'openedCount': pl.openedCount, 'realSum': allOpen ? pl.realSum : null, 'busted': allOpen ? pl.busted : false};
         }).toList();
-        final myQs = List.generate(p.questions.length, (qi) {
-          final q = p.questions[qi];
-          return {'id': q.id, 'q': q.q, 'a': (_phase == 'SHOWDOWN' && qi < p.openedCount) ? q.a : null};
+      final myQs = List.generate(p.questions.length, (qi) {
+        final q = p.questions[qi];
+        return {'id': q.id, 'q': q.q, 'a': (_phase == 'SHOWDOWN' && qi < p.openedCount) ? q.a : null};
       });
+      final allDone = _phase == 'SHOWDOWN' && _players.every((x) => x.folded || x.openedCount >= x.questions.length);
+      p.socket!.add(jsonEncode({
+        'chipMode': _chipMode, 'sb': _sb, 'roundNum': _roundNum, 'phase': _phase,
+        'phaseTitle': phaseTitles[_phase] ?? _phase, 'pot': _pot, 'currentBet': _currentBet,
+        'isMyTurn': i == _turnIdx, 'turnName': _turnIdx >= 0 ? _players[_turnIdx].name : '',
+        'activeQId': _activeQuestion?.id, 'myQuestions': myQs, 'myDrafts': p.drafts,
+        'myFolded': p.folded, 'myStack': p.stack, 'myBet': p.bet,
+        'players': safePlayers, 'winnerIds': allDone ? _winnerIds : [],
+      }));
     }
   }
 
@@ -641,7 +650,7 @@ class _HostScreenState extends State<HostScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Раунд $_roundNum • $_phase', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber)),
+                    Text('Раунд $_roundNum • ${phaseTitles[_phase] ?? _phase}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber)),
                     Text('Пул: $_availCount'),
                   ],
                 ),
@@ -673,7 +682,15 @@ class _HostScreenState extends State<HostScreen> {
                   const SizedBox(height: 8),
                   ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.black), onPressed: _startShowdown, child: const Text('ВСКРЫТЬСЯ')),
                 ],
-                if (_phase == 'SHOWDOWN') ElevatedButton(onPressed: _startRound, child: const Text('Следующий раунд')),
+                if (_phase == 'SHOWDOWN') ...[
+                  if (_players.any((x) => !x.folded && x.openedCount < x.questions.length))
+                    Row(children: [
+                      Expanded(child: ElevatedButton(onPressed: _revealOne, child: const Text('Открыть 1 вопрос'))),
+                      const SizedBox(width: 8),
+                      Expanded(child: ElevatedButton(onPressed: _revealPlayer, child: const Text('Весь игрок'))),
+                      ]),
+                  ElevatedButton(onPressed: _startRound, child: const Text('Следующий раунд')),
+                ],
               ],
             ),
           ),
@@ -684,11 +701,15 @@ class _HostScreenState extends State<HostScreen> {
           final idx = entry.key;
           final p = entry.value;
           final isWin = _phase == 'SHOWDOWN' && _winnerIds.contains(p.id);
+          final ansStr = p.questions.map((q) => '${p.drafts[q.id] ?? "?"}').join(', ');
           String status = '';
           if (p.folded) status = 'ПАС';
-          else if (_phase == 'SHARED_1' || _phase == 'SHARED_2') status = p.answeredCurrent ? 'Ответил ✔' : 'Думает...';
-          else if (_phase == 'DRAW') status = p.stood ? 'Хватит (${p.questions.length})' : '${p.questions.length} вопр.';
-          else if (_phase == 'SHOWDOWN') status = 'Сумма: ${p.realSum}${isWin ? " 🏆" : ""}';
+            else if (_phase == 'SHOWDOWN') {
+          final allOpen = p.openedCount >= p.questions.length;
+          status = allOpen ? 'Сумма: ${p.realSum}${isWin ? " 🏆" : ""}' : 'Открыто ${p.openedCount}/${p.questions.length}';
+          } else {
+          status = 'Ответы: [$ansStr]';
+          }
           return Card(
             color: idx == _turnIdx ? const Color(0xFF263349) : null,
             child: ListTile(
@@ -741,11 +762,19 @@ let ws;
 function go(){const n=document.getElementById('nm').value.trim();if(!n)return;ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>{ws.send(JSON.stringify({type:'JOIN',name:n}));document.getElementById('login').classList.add('hide');document.getElementById('game').classList.remove('hide');document.getElementById('pName').textContent=n;};ws.onmessage=e=>render(JSON.parse(e.data));}
 function ans(qId,v){ws.send(JSON.stringify({type:'DRAFT',qId:qId,val:v}));}
 function act(a,m){ws.send(JSON.stringify({type:'ACTION',action:a,amount:m||0}));}
+let selQ=null;
+function setPad(id,s){
+const pc=document.getElementById('padCard'),pad=document.getElementById('pad');
+if(!id||s.myFolded||s.phase=='SHOWDOWN'){pc.classList.add('hide');return;}
+pc.classList.remove('hide');pad.innerHTML='';
+for(let n=1;n<=11;n++){const b=document.createElement('button');b.className='nb'+(s.myDrafts[id]==n?' sel':'');b.textContent=n;b.onclick=function(){selQ=id;ans(id,n);};pad.appendChild(b);}
+}
 function render(s){
 document.getElementById('pStack').textContent=s.chipMode=='virtual'?('Стек: '+s.myStack):'';
 const pot=document.getElementById('pot');
 if(s.chipMode=='virtual'&&s.phase!='LOBBY'){pot.classList.remove('hide');pot.textContent='Банк: '+s.pot+' | Ставка: '+s.currentBet;}else pot.classList.add('hide');
-document.getElementById('st').textContent=s.myFolded?'Вы спасовали':(s.phase=='LOBBY'?'Ждём старт...':(s.isMyTurn?'ВАШ ХОД!':('Фаза: '+s.phase)));
+document.getElementById('st').textContent=s.myFolded?'Вы спасовали':(s.phase=='LOBBY'?'Ожидание игроков...':(s.isMyTurn?'ВАШ ХОД!':(s.phaseTitle||s.phase)));
+if(s.activeQId&&!s.myDrafts[s.activeQId])selQ=s.activeQId;
 const qc=document.getElementById('qCard'),ql=document.getElementById('qList');
 if(s.myQuestions.length){qc.classList.remove('hide');ql.innerHTML='';let ds=0;s.myQuestions.forEach((q,i)=>{const v=s.myDrafts[q.id];if(v)ds+=v;const d=document.createElement('div');d.className='q';d.textContent='#'+(i+1)+': '+q.q+' | Черновик: '+(v||'-')+(s.phase=='SHOWDOWN'?' | Ответ: '+q.a:'');ql.appendChild(d);});document.getElementById('dSum').textContent=ds;}else qc.classList.add('hide');
 const pc=document.getElementById('padCard'),pad=document.getElementById('pad');
