@@ -154,7 +154,7 @@ class _HostScreenState extends State<HostScreen> {
   List<QuestionItem> _generateMath() {
     final res = <QuestionItem>[];
     const words = {'ПРОГРАММИСТ': 11, 'КОМПЬЮТЕР': 9, 'ТЕЛЕФОН': 7, 'ВИКТОРИНА': 9, 'АЛГОРИТМ': 8, 'БИБЛИОТЕКА': 10};
-    words.forEach((k, v) => res.add(QuestionItem(id: 'mw_$k', q: 'Сколько букв в слове «$k»?', a: v)));
+    words.forEach((k, v) => res.add(QuestionItem(id: 'mw_$k', q: 'Сколько букв в слове {$k}?', a: v)))
     for (int d = 2; d <= 9; d++) {
       int cnt = 0;
       for (int n = 1; n <= 40; n++) {
@@ -484,8 +484,9 @@ class _HostScreenState extends State<HostScreen> {
         final isOpen = _phase == 'SHOWDOWN' && qi < p.openedCount;
         String safeQ = q.q;
         if (!isOpen) {
-          safeQ = safeQ.replaceAll(RegExp(r'«[^»]+»'), '«...»');
-          safeQ = safeQ.replaceAll(RegExp(r'\[[^\]]+\]'), '[...]');
+          safeQ = safeQ.replaceAll(RegExp(r'\{[^}]+\}'), '«...»');
+        } else {
+          safeQ = safeQ.replaceAll('{', '«').replaceAll('}', '»');
         }
         return {'id': q.id, 'q': safeQ, 'a': isOpen ? q.a : null};
       });
@@ -669,7 +670,7 @@ class _HostScreenState extends State<HostScreen> {
                   const Divider(),
                   Text(_phase == 'DRAW' ? 'Личный вопрос (${_players[_turnIdx].name}):' : 'Общий вопрос:', style: const TextStyle(color: Colors.grey)),
                   const SizedBox(height: 4),
-                  Text(_activeQuestion!.q, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                  Text(_activeQuestion!.q.replaceAll('{', '«').replaceAll('}', '»'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Text('Правильный ответ: ${_activeQuestion!.a}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.amber)),
                 ],
