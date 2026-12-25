@@ -761,8 +761,24 @@ class _HostScreenState extends State<HostScreen> {
                   ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.black), onPressed: _startShowdown, child: const Text('ВСКРЫТЬСЯ')),
                 ],
                if (_phase == 'SHOWDOWN') ...[
-                  if (_players.any((x) => !x.folded && x.openedCount < x.questions.length)) ...[
-                    Text('Вскрываем: ${_players.firstWhere((x) => !x.folded && x.openedCount < x.questions.length).name}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber)),
+                if (players.any((x) => !x.folded && x.openedCount < x.questions.length)) ...[
+                  Builder(builder: () {
+                  final np = _players.firstWhere((x) => !x.folded && x.openedCount < x.questions.length);
+                  final nq = np.questions[np.openedCount];
+                  final qText = nq.q.replaceAll('{', '«').replaceAll('}', '»');
+                  return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                  Text('Вскрываем: ' + np.name + ' (вопрос #' + (np.openedCount + 1).toString() + ' из ' + np.questions.length.toString() + ')', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber, fontSize: 16)),
+                  const SizedBox(height: 4),
+                  Text(qText, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 4),
+                  Text('Правильный ответ: ' + nq.a.toString(), style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.greenAccent)),
+                  const SizedBox(height: 8),
+                  ],
+                );
+              }),
+
                     if (_players.any((x) => !x.folded && x.openedCount < 2 && x.questions.isNotEmpty))
                       ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF3B82F6), foregroundColor: Colors.white), onPressed: _revealShared, child: const Text('Открыть общие вопросы (всем)', style: TextStyle(fontWeight: FontWeight.bold))),
                       Row(children: [
