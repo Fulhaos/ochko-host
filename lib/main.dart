@@ -327,7 +327,7 @@ class _HostScreenState extends State<HostScreen> {
       }
       _turnIdx = _findNext((_dealerIdx + 2) % _players.length, (p) => !p.folded && !p.stood);
       if (_turnIdx == -1) _startBetting();
-      else _broadcast();;
+      else _broadcast();
     }
   }
   void _processAction(String pid, String action, int amount) {
