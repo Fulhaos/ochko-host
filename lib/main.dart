@@ -422,6 +422,15 @@ class _HostScreenState extends State<HostScreen> {
     _broadcast();
   }
 
+  void _revealShared() {
+    for (var p in _players) {
+      if (!p.folded && p.openedCount < 2 && p.questions.isNotEmpty) {
+        p.openedCount = min(2, p.questions.length);
+      }
+    }
+    _broadcast();
+  }
+
   void _revealOne() {
     for (var p in _players) {
       if (!p.folded && p.openedCount < p.questions.length) {
@@ -476,9 +485,12 @@ class _HostScreenState extends State<HostScreen> {
       final p = _players[i];
       if (p.socket == null || p.socket!.readyState != WebSocket.open) continue;
       final safePlayers = _players.map((pl) {
-        final allOpen = _phase == 'SHOWDOWN' && pl.openedCount >= pl.questions.length;
-        return {'id': pl.id, 'name': pl.name, 'stack': pl.stack, 'bet': pl.bet, 'folded': pl.folded, 'stood': pl.stood, 'qCount': pl.questions.length, 'openedCount': pl.openedCount, 'realSum': allOpen ? pl.realSum : null, 'busted': allOpen ? pl.busted : false};
-        }).toList();
+        int shownSum = 0;
+        for (int k = 0; k < pl.openedCount && k < pl.questions.length; k++) {
+          shownSum += pl.questions[k].a;
+        }
+        return {'id': pl.id, 'name': pl.name, 'stack': pl.stack, 'bet': pl.bet, 'folded': pl.folded, 'stood': pl.stood, 'qCount': pl.questions.length, 'openedCount': pl.openedCount, 'realSum': shownSum, 'busted': shownSum > 21};
+      }).toList();
       final myQs = List.generate(p.questions.length, (qi) {
         final q = p.questions[qi];
         final isOpen = _phase == 'SHOWDOWN' && qi < p.openedCount;
@@ -689,15 +701,19 @@ class _HostScreenState extends State<HostScreen> {
                   const SizedBox(height: 8),
                   ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.black), onPressed: _startShowdown, child: const Text('ВСКРЫТЬСЯ')),
                 ],
-                if (_phase == 'SHOWDOWN') ...[
-                  if (_players.any((x) => !x.folded && x.openedCount < x.questions.length))
+               if (_phase == 'SHOWDOWN') ...[
+                  if (_players.any((x) => !x.folded && x.openedCount < x.questions.length)) ...[
+                    Text('Вскрываем: ${_players.firstWhere((x) => !x.folded && x.openedCount < x.questions.length).name}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber)),
+                  if (_players.any((x) => !x.folded && x.openedCount < 2 && x.questions.isNotEmpty))
+                    ElevatedButton(onPressed: _revealShared, child: const Text('Открыть общие вопросы (всем)')),
                     Row(children: [
-                      Expanded(child: ElevatedButton(onPressed: _revealOne, child: const Text('Открыть 1 вопрос'))),
+                      Expanded(child: ElevatedButton(onPressed: _revealOne, child: const Text('1 вопрос'))),
                       const SizedBox(width: 8),
                       Expanded(child: ElevatedButton(onPressed: _revealPlayer, child: const Text('Весь игрок'))),
                       ]),
+                    ],
                   ElevatedButton(onPressed: _startRound, child: const Text('Следующий раунд')),
-                ],
+                 ],
               ],
             ),
           ),
@@ -708,21 +724,46 @@ class _HostScreenState extends State<HostScreen> {
           final idx = entry.key;
           final p = entry.value;
           final isWin = _phase == 'SHOWDOWN' && _winnerIds.contains(p.id);
-          final ansStr = p.questions.map((q) => '${p.drafts[q.id] ?? "?"}').join(', ');
+          final isNextRev = _phase == 'SHOWDOWN' && !p.folded && p.questions.length > p.openedCount && _players.indexWhere((x) => !x.folded && x.questions.length > x.openedCount) == idx;
           String status = '';
           if (p.folded) status = 'ПАС';
-            else if (_phase == 'SHOWDOWN') {
-          final allOpen = p.openedCount >= p.questions.length;
-          status = allOpen ? 'Сумма: ${p.realSum}${isWin ? " 🏆" : ""}' : 'Открыто ${p.openedCount}/${p.questions.length}';
+          else if (_phase == 'SHOWDOWN') {
+            final allOpen = p.openedCount >= p.questions.length;
+            status = allOpen ? 'Сумма: ${p.realSum}${isWin ? " 🏆" : ""}' : 'Открыто ${p.openedCount}/${p.questions.length}';
           } else {
-          status = 'Ответы: [$ansStr]';
+            status = 'Ответов: ${p.drafts.length}/${p.questions.length}';
           }
+          final spans = List.generate(p.questions.length, (qi) {
+            final q = p.questions[qi];
+            final val = p.drafts[q.id];
+            final isOpen = _phase == 'SHOWDOWN' && p.openedCount > qi;
+            Color c = Colors.grey;
+            if (_phase != 'SHOWDOWN') c = Colors.amber;
+            else if (isOpen) c = (val == q.a) ? Colors.greenAccent : Colors.redAccent;
+            return TextSpan(text: '${qi > 0 ? ", " : ""}${val ?? "?"}', style: TextStyle(color: c, fontWeight: FontWeight.bold));
+          });
           return Card(
-            color: idx == _turnIdx ? const Color(0xFF263349) : null,
+            color: (idx == _turnIdx || isNextRev) ? const Color(0xFF263349) : null,
             child: ListTile(
               title: Text('${idx == _dealerIdx ? "[D] " : ""}${p.name}'),
               subtitle: Text(_chipMode == 'virtual' ? 'Стек: ${p.stack} | Ставка: ${p.bet}' : 'Вопросов: ${p.questions.length}'),
-              trailing: Text(status, style: TextStyle(fontWeight: FontWeight.bold, color: p.folded ? Colors.red : Colors.amber)),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(status, style: TextStyle(fontWeight: FontWeight.bold, color: p.folded ? Colors.red : Colors.amber)),
+                      RichText(text: TextSpan(children: spans)),
+                    ],
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.close, color: Colors.redAccent, size: 20),
+                    onPressed: () { _players.removeAt(idx); _broadcast(); },
+                  ),
+                ],
+              ),
             ),
           );
         }),
@@ -766,8 +807,10 @@ ${l}div id="sdCard" class="card hide"${g}${l}div style="margin-bottom:8px;font-w
 ${l}/div${g}
 ${l}script${g}
 let ws;
-function go(){const n=document.getElementById('nm').value.trim();if(!n)return;ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>{ws.send(JSON.stringify({type:'JOIN',name:n}));document.getElementById('login').classList.add('hide');document.getElementById('game').classList.remove('hide');document.getElementById('pName').textContent=n;};ws.onmessage=e=>render(JSON.parse(e.data));}
-function ans(qId,v){ws.send(JSON.stringify({type:'DRAFT',qId:qId,val:v}));}
+function joinWs(n){localStorage.setItem('ochko_name',n);ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>{ws.send(JSON.stringify({type:'JOIN',name:n}));document.getElementById('login').classList.add('hide');document.getElementById('game').classList.remove('hide');document.getElementById('pName').innerHTML=n+' <span style="font-size:12px;color:#94a3b8;text-decoration:underline;cursor:pointer" onclick="exitRoom()">[Выйти]</span>';};ws.onmessage=e=>render(JSON.parse(e.data));}
+function go(){const n=document.getElementById('nm').value.trim();if(n)joinWs(n);}
+function exitRoom(){localStorage.removeItem('ochko_name');location.reload();}
+window.addEventListener('load',()=>{const saved=localStorage.getItem('ochko_name');if(saved)joinWs(saved);});function ans(qId,v){ws.send(JSON.stringify({type:'DRAFT',qId:qId,val:v}));}
 function act(a,m){ws.send(JSON.stringify({type:'ACTION',action:a,amount:m||0}));}
 let selQ=null;
 function setPad(id,s){
@@ -785,7 +828,35 @@ if(s.activeQId&&!s.myDrafts[s.activeQId])selQ=s.activeQId;
 const qc=document.getElementById('qCard'),ql=document.getElementById('qList');
 if(s.myQuestions.length){
 qc.classList.remove('hide');ql.innerHTML='';let ds=0;
-s.myQuestions.forEach((q,i)=>{const v=s.myDrafts[q.id];if(v)ds+=v;const d=document.createElement('div');d.className='q';d.style.cursor='pointer';d.onclick=()=>{selQ=q.id;setPad(q.id,s);};d.textContent='#'+(i+1)+': '+q.q+' | Мой ответ: '+(v||'-')+(q.a!=null?' (Верно: '+q.a+')':'');ql.appendChild(d);});
+s.myQuestions.forEach((q,i)=>{
+  const v=s.myDrafts[q.id];
+  if(v)ds+=v;
+  const isSel=(selQ||s.activeQId)==q.id&&s.phase!='SHOWDOWN'&&!s.myFolded;
+  const d=document.createElement('div');
+  d.className='q';
+  d.style.cursor='pointer';
+  d.style.border=isSel?'2px solid #f59e0b':'2px solid transparent';
+  d.onclick=()=>{selQ=q.id;render(s);};
+  const t1=document.createElement('div');
+  t1.textContent='#'+(i+1)+': '+q.q+(isSel?' [Редактируется]':'');
+  const t2=document.createElement('div');
+  t2.style.marginTop='4px';
+  t2.style.fontWeight='bold';
+  t2.textContent='Мой ответ: '+(v||'-');
+  if(q.a!=null){
+    t2.style.color=(v==q.a)?'#10b981':'#ef4444';
+    t2.textContent+=(v==q.a)?' ✔':' ✘';
+    const t3=document.createElement('div');
+    t3.style.color='#f59e0b';
+    t3.style.fontWeight='bold';
+    t3.textContent='Верный ответ: '+q.a;
+    d.append(t1,t2,t3);
+  }else{
+    t2.style.color='#94a3b8';
+    d.append(t1,t2);
+  }
+  ql.appendChild(d);
+});
 document.getElementById('dSum').textContent=ds;
 }else qc.classList.add('hide');
 setPad(selQ||s.activeQId,s);document.getElementById('drawCard').classList.toggle('hide',!(!s.myFolded&&s.phase=='DRAW'&&s.isMyTurn&&!(s.activeQId&&!s.myDrafts[s.activeQId])));
