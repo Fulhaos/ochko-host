@@ -63,7 +63,7 @@ final List<QuestionItem> kBuiltinQuestions = [
   QuestionItem(id: 'b19', q: 'Сколько букв в слове «БЛЭКДЖЕК»?', a: 8),
   QuestionItem(id: 'b20', q: 'Сколько часовых поясов в России?', a: 11),
   QuestionItem(id: 'b21', q: 'Сколько фильмов в основной саге «Гарри Поттер»?', a: 8),
-  QuestionItem(id: 'b22', q: 'Сколько частей в оригинальной трилогии «Властелин колец»?', a: 3),
+  QuestionItem(id: 'b22', q: 'Сколько полнометражных фильмов Питер Джексон снял по книге «Властелин колец»?', a: 3),
   QuestionItem(id: 'b23', q: 'Сколько жизней по поговорке у кошки?', a: 9),
   QuestionItem(id: 'b24', q: 'Сколько нулей в одном миллиарде?', a: 9),
   QuestionItem(id: 'b25', q: 'Сколько нулей в одном миллионе?', a: 6),
@@ -155,7 +155,7 @@ class _HostScreenState extends State<HostScreen> {
 
   List<QuestionItem> _generateMath() {
     final res = <QuestionItem>[];
-    const words = {'ПРОГРАММИСТ': 11, 'КОМПЬЮТЕР': 9, 'ТЕЛЕФОН': 7, 'ВИКТОРИНА': 9, 'АЛГОРИТМ': 8, 'БИБЛИОТЕКА': 10};
+    const words = {'ПОЧТАМТ': 7, 'ДЕРМАТИН': 8, 'ИНЦИДЕНТ': 8, 'СЕРДЦЕЕД': 8, 'АГЕНТСТВО': 9, 'ИСКУССТВО': 9, 'БЮЛЛЕТЕНЬ': 9, 'СВЕРСТНИК': 9, 'ПРЕЦЕДЕНТ': 9, 'СОЛНЦЕПЁК': 9, 'КОРРЕКТОР': 9, 'ЯВСТВЕННЫЙ': 10, 'ЧЕСТВОВАТЬ': 10, 'КОМПРОМИСС': 10, 'БЕЗМОЛВНЫЙ': 10, 'АППЕНДИЦИТ': 10, 'КРИСТАЛЛЬНЫЙ': 11};
     words.forEach((k, v) => res.add(QuestionItem(id: 'mw_$k', q: 'Сколько букв в слове {$k}?', a: v)));
     for (int d = 2; d <= 9; d++) {
       int cnt = 0;
@@ -774,7 +774,7 @@ class _HostScreenState extends State<HostScreen> {
                   if (!_players.any((x) => !x.folded && x.openedCount < x.questions.length) && _winnerIds.isNotEmpty)
                     Padding(
                     padding: const EdgeInsets.only(bottom: 8),
-                    child: Text('Победитель: ${_players.where((x) => _winnerIds.contains(x.id)).map((x) => "x.name ({x.realSum})").join(", ")}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.greenAccent)),
+                    child: Text('Победитель: ' + _players.where((x) => _winnerIds.contains(x.id)).map((x) => x.name + ' (' + x.realSum.toString() + ')').join(', '), textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.greenAccent)),
                     ),
                   ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black), onPressed: _startRound, child: const Text('Следующий раунд', style: TextStyle(fontWeight: FontWeight.bold))),
                  ],
