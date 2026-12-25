@@ -290,7 +290,7 @@ class _HostScreenState extends State<HostScreen> {
     for (var p in _players) {
       if (!p.folded) p.questions.add(q1);
     }
-    ;
+    _broadcast();
   }
 
   void _postBlind(int idx, int amount) {
@@ -318,7 +318,7 @@ class _HostScreenState extends State<HostScreen> {
         p.answeredCurrent = false;
         if (!p.folded) p.questions.add(q2);
       }
-      ;
+      _broadcast();
     } else if (_phase == 'SHARED_2') {
       _phase = 'DRAW';
       _activeQuestion = null;
@@ -327,7 +327,7 @@ class _HostScreenState extends State<HostScreen> {
       }
       _turnIdx = _findNext((_dealerIdx + 2) % _players.length, (p) => !p.folded && !p.stood);
       if (_turnIdx == -1) _startBetting();
-      else ;
+      else _broadcast();;
     }
   }
   void _processAction(String pid, String action, int amount) {
@@ -341,7 +341,7 @@ class _HostScreenState extends State<HostScreen> {
         p.questions.add(q);
         p.answeredCurrent = false;
         _activeQuestion = q;
-        ;
+          _broadcast();
       } else if (action == 'STAND') {
         p.stood = true;
         _activeQuestion = null;
@@ -349,7 +349,7 @@ class _HostScreenState extends State<HostScreen> {
         if (next == -1) _startBetting();
         else {
           _turnIdx = next;
-          ;
+          _broadcast();
         }
       }
     } else if (_phase == 'BETTING') {
@@ -357,7 +357,7 @@ class _HostScreenState extends State<HostScreen> {
         if (action == 'FOLD') {
           p.folded = true;
           if (_players.where((x) => !x.folded).length <= 1) _startShowdown();
-          else ;
+          else _broadcast();
         }
         return;
       }
@@ -395,7 +395,7 @@ class _HostScreenState extends State<HostScreen> {
         _startShowdown();
       } else {
         _turnIdx = _findNext((idx + 1) % _players.length, (x) => !x.folded && x.stack > 0 && (!x.actedInBet || x.bet < _currentBet));
-        ;
+        _broadcast();
       }
     }
   }
