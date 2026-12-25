@@ -242,12 +242,12 @@ class _HostScreenState extends State<HostScreen> {
             pm.folded = _phase != 'LOBBY';
             _players.add(pm);
           }
-          ;
+          _broadcast();
         } else if (type == 'DRAFT') {
           final p = _players.firstWhere((e) => e.id == pid);
           p.drafts[msg['qId']] = msg['val'];
           if (_activeQuestion?.id == msg['qId']) p.answeredCurrent = true;
-          ;
+          _broadcast();
         } else if (type == 'ACTION') {
           _processAction(pid, msg['action'], msg['amount'] ?? 0);
         }
@@ -776,11 +776,12 @@ if(s.chipMode=='virtual'&&s.phase!='LOBBY'){pot.classList.remove('hide');pot.tex
 document.getElementById('st').textContent=s.myFolded?'Вы спасовали':(s.phase=='LOBBY'?'Ожидание игроков...':(s.isMyTurn?'ВАШ ХОД!':(s.phaseTitle||s.phase)));
 if(s.activeQId&&!s.myDrafts[s.activeQId])selQ=s.activeQId;
 const qc=document.getElementById('qCard'),ql=document.getElementById('qList');
-if(s.myQuestions.length){qc.classList.remove('hide');ql.innerHTML='';let ds=0;s.myQuestions.forEach((q,i)=>{const v=s.myDrafts[q.id];if(v)ds+=v;const d=document.createElement('div');d.className='q';d.textContent='#'+(i+1)+': '+q.q+' | Черновик: '+(v||'-')+(s.phase=='SHOWDOWN'?' | Ответ: '+q.a:'');ql.appendChild(d);});document.getElementById('dSum').textContent=ds;}else qc.classList.add('hide');
-const pc=document.getElementById('padCard'),pad=document.getElementById('pad');
-const can=!s.myFolded&&s.activeQId&&s.myQuestions.some(q=>q.id==s.activeQId);
-if(can&&(s.phase=='SHARED_1'||s.phase=='SHARED_2'||(s.phase=='DRAW'&&s.isMyTurn))){pc.classList.remove('hide');pad.innerHTML='';for(let n=1;n<=11;n++){const b=document.createElement('button');b.className='nb'+(s.myDrafts[s.activeQId]==n?' sel':'');b.textContent=n;b.onclick=()=>ans(s.activeQId,n);pad.appendChild(b);}}else pc.classList.add('hide');
-document.getElementById('drawCard').classList.toggle('hide',!(!s.myFolded&&s.phase=='DRAW'&&s.isMyTurn&&!(s.activeQId&&!s.myDrafts[s.activeQId])));
+if(s.myQuestions.length){
+qc.classList.remove('hide');ql.innerHTML='';let ds=0;
+s.myQuestions.forEach((q,i)=>{const v=s.myDrafts[q.id];if(v)ds+=v;const d=document.createElement('div');d.className='q';d.style.cursor='pointer';d.onclick=()=>{selQ=q.id;setPad(q.id,s);};d.textContent='#'+(i+1)+': '+q.q+' | Мой ответ: '+(v||'-')+(q.a!=null?' (Верно: '+q.a+')':'');ql.appendChild(d);});
+document.getElementById('dSum').textContent=ds;
+}else qc.classList.add('hide');
+setPad(selQ||s.activeQId,s);document.getElementById('drawCard').classList.toggle('hide',!(!s.myFolded&&s.phase=='DRAW'&&s.isMyTurn&&!(s.activeQId&&!s.myDrafts[s.activeQId])));
 const bc=document.getElementById('betCard');
 if(!s.myFolded&&s.phase=='BETTING'){bc.classList.remove('hide');document.getElementById('vBet').classList.toggle('hide',s.chipMode!='virtual'||!s.isMyTurn);document.getElementById('rBet').classList.toggle('hide',s.chipMode=='virtual');if(s.chipMode=='virtual'&&s.isMyTurn){const tc=Math.max(0,s.currentBet-s.myBet);document.getElementById('callBtn').textContent=tc?('Колл ('+tc+')'):'Чек';document.getElementById('rInp').value=s.currentBet+s.sb*2;}}else bc.classList.add('hide');
 const sc=document.getElementById('sdCard'),sl=document.getElementById('sdList');
