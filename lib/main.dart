@@ -761,8 +761,8 @@ class _HostScreenState extends State<HostScreen> {
                   ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.black), onPressed: _startShowdown, child: const Text('ВСКРЫТЬСЯ')),
                 ],
                if (_phase == 'SHOWDOWN') ...[
-                if (players.any((x) => !x.folded && x.openedCount < x.questions.length)) ...[
-                  Builder(builder: () {
+                if (_players.any((x) => !x.folded && x.openedCount < x.questions.length)) ...[
+                Builder(builder: (context) {
                   final np = _players.firstWhere((x) => !x.folded && x.openedCount < x.questions.length);
                   final nq = np.questions[np.openedCount];
                   final qText = nq.q.replaceAll('{', '«').replaceAll('}', '»');
