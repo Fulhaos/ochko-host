@@ -747,7 +747,7 @@ class _HostScreenState extends State<HostScreen> {
                 ],
                 const SizedBox(height: 12),
                 if (_phase == 'LOBBY')
-                  ElevatedButton(onPressed: _players.length >= 2 ? _startRound : null, child: Text(_players.length >= 2 ? 'Начать 1-й раунд' : 'Нужно минимум 2 игрока')),
+                ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.black), onPressed: _players.length >= 2 ? _startRound : null, child: Text(_players.length >= 2 ? 'Начать 1-й раунд' : 'Нужно минимум 2 игрока', style: const TextStyle(fontWeight: FontWeight.bold))),
                 if (_phase == 'SHARED_1') ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black), onPressed: _nextStep, child: const Text('Задать 2-й общий вопрос', style: TextStyle(fontWeight: FontWeight.bold))),
                 if (_phase == 'SHARED_2') ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black), onPressed: _nextStep, child: const Text('Перейти к добору вопросов', style: TextStyle(fontWeight: FontWeight.bold))),
                 if (_phase == 'DRAW') ...[
@@ -763,14 +763,19 @@ class _HostScreenState extends State<HostScreen> {
                if (_phase == 'SHOWDOWN') ...[
                   if (_players.any((x) => !x.folded && x.openedCount < x.questions.length)) ...[
                     Text('Вскрываем: ${_players.firstWhere((x) => !x.folded && x.openedCount < x.questions.length).name}', style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.amber)),
-                  if (_players.any((x) => !x.folded && x.openedCount < 2 && x.questions.isNotEmpty))
-                    ElevatedButton(onPressed: _revealShared, child: const Text('Открыть общие вопросы (всем)')),
-                    Row(children: [
-                      Expanded(child: ElevatedButton(onPressed: _revealOne, child: const Text('1 вопрос'))),
+                    if (_players.any((x) => !x.folded && x.openedCount < 2 && x.questions.isNotEmpty))
+                      ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF3B82F6), foregroundColor: Colors.white), onPressed: _revealShared, child: const Text('Открыть общие вопросы (всем)', style: TextStyle(fontWeight: FontWeight.bold))),
+                      Row(children: [
+                      Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.black), onPressed: _revealOne, child: const Text('1 вопрос', style: TextStyle(fontWeight: FontWeight.bold)))),
                       const SizedBox(width: 8),
-                      Expanded(child: ElevatedButton(onPressed: _revealPlayer, child: const Text('Весь игрок'))),
+                      Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF06B6D4), foregroundColor: Colors.black), onPressed: _revealPlayer, child: const Text('Весь игрок', style: TextStyle(fontWeight: FontWeight.bold)))),
                       ]),
                     ],
+                  if (!_players.any((x) => !x.folded && x.openedCount < x.questions.length) && _winnerIds.isNotEmpty)
+                    Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Text('Победитель: ${_players.where((x) => _winnerIds.contains(x.id)).map((x) => "x.name ({x.realSum})").join(", ")}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.greenAccent)),
+                    ),
                   ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black), onPressed: _startRound, child: const Text('Следующий раунд', style: TextStyle(fontWeight: FontWeight.bold))),
                  ],
               ],
