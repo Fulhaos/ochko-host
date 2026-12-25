@@ -121,6 +121,7 @@ class _HostScreenState extends State<HostScreen> {
   int _pot = 0;
   int _currentBet = 0;
   int _turnIdx = -1;
+  int _firstSharedAns = 0;
   QuestionItem? _activeQuestion;
   final List<PlayerModel> _players = [];
   List<String> _winnerIds = [];
@@ -256,9 +257,14 @@ class _HostScreenState extends State<HostScreen> {
     });
   }
 
-  QuestionItem _drawQuestion() {
-    var avail = _fullPool.where((q) => !_usedIds.contains(q.id)).toList();
-    if (avail.isEmpty) avail = _fullPool;
+  QuestionItem _drawQuestion([int? maxAnswer]) {
+    var pool = _fullPool;
+    if (maxAnswer != null) {
+      final filtered = pool.where((q) => q.a <= maxAnswer).toList();
+      if (filtered.isNotEmpty) pool = filtered;
+    }
+    var avail = pool.where((q) => !_usedIds.contains(q.id)).toList();
+    if (avail.isEmpty) avail = pool;
     final chosen = avail[Random().nextInt(avail.length)];
     _usedIds.add(chosen.id);
     _saveStorage();
