@@ -60,7 +60,7 @@ final List<QuestionItem> kBuiltinQuestions = [
   QuestionItem(id: 'b16', q: 'Сколько игроков одной команды на поле в классическом волейболе?', a: 6),
   QuestionItem(id: 'b17', q: 'Сколько смертных грехов в христианской традиции?', a: 7),
   QuestionItem(id: 'b18', q: 'Сколько холмов, по легенде, было в Древнем Риме?', a: 7),
-  QuestionItem(id: 'b19', q: 'Сколько букв в слове «БЛЭКДЖЕК»?', a: 8),
+  QuestionItem(id: 'b19', q: 'Сколько букв в слове {БЛЭКДЖЕК}?', a: 8),
   QuestionItem(id: 'b20', q: 'Сколько часовых поясов в России?', a: 11),
   QuestionItem(id: 'b21', q: 'Сколько фильмов в основной саге «Гарри Поттер»?', a: 8),
   QuestionItem(id: 'b22', q: 'Сколько полнометражных фильмов Питер Джексон снял по книге «Властелин колец»?', a: 3),
@@ -73,6 +73,7 @@ class PlayerModel {
   String name;
   int stack;
   int bet = 0;
+  int roundContrib = 0;
   bool folded = false;
   bool stood = false;
   int openedCount = 0;
@@ -122,6 +123,7 @@ class _HostScreenState extends State<HostScreen> {
   int _currentBet = 0;
   int _turnIdx = -1;
   int _firstSharedAns = 0;
+  bool _potPaid = false;
   QuestionItem? _activeQuestion;
   final List<PlayerModel> _players = [];
   List<String> _winnerIds = [];
@@ -155,17 +157,17 @@ class _HostScreenState extends State<HostScreen> {
 
   List<QuestionItem> _generateMath() {
     final res = <QuestionItem>[];
-    const words = {'ПОЧТАМТ': 7, 'ДЕРМАТИН': 8, 'ИНЦИДЕНТ': 8, 'СЕРДЦЕЕД': 8, 'АГЕНТСТВО': 9, 'ИСКУССТВО': 9, 'БЮЛЛЕТЕНЬ': 9, 'СВЕРСТНИК': 9, 'ПРЕЦЕДЕНТ': 9, 'СОЛНЦЕПЁК': 9, 'КОРРЕКТОР': 9, 'ЯВСТВЕННЫЙ': 10, 'ЧЕСТВОВАТЬ': 10, 'КОМПРОМИСС': 10, 'БЕЗМОЛВНЫЙ': 10, 'АППЕНДИЦИТ': 10, 'КРИСТАЛЛЬНЫЙ': 11};
-    words.forEach((k, v) => res.add(QuestionItem(id: 'mw_$k', q: 'Сколько букв в слове {$k}?', a: v)));
-    for (int d = 2; d <= 9; d++) {
-      int cnt = 0;
-      for (int n = 1; n <= 40; n++) {
-        if (n.toString().contains(d.toString())) cnt++;
-      }
-      if (cnt >= 1 && cnt <= 11) {
-        res.add(QuestionItem(id: 'md_$d', q: 'Сколько раз цифра $d встречается в числах от 1 до 40?', a: cnt));
-      }
-    }
+    const words = {'БОРЩ': 4, 'ЖЮРИ': 4, 'ШПРИЦ': 5, 'ФЛАНГ': 5, 'ЙОГУРТ': 6, 'СФИНКС': 6, 'ПОЧТАМТ': 7, 'ДУРШЛАГ': 7, 'ИНЦИДЕНТ': 8, 'СЕРДЦЕЕД': 8, 'АГЕНТСТВО': 9, 'БЮЛЛЕТЕНЬ': 9, 'ЯВСТВЕННЫЙ': 10, 'КОМПРОМИСС': 10, 'АППЕНДИЦИТ': 10, 'КРИСТАЛЛЬНЫЙ': 11, 'КОММЕНТАРИЙ': 11};    words.forEach((k, v) => res.add(QuestionItem(id: 'mw_$k', q: 'Сколько букв в слове {$k}?', a: v)));
+    res.add(QuestionItem(id: 'md_0', q: 'Сколько раз цифра 0 встречается в числах от 204 до 233?', a: 9));
+    res.add(QuestionItem(id: 'md_1', q: 'Сколько раз цифра 1 встречается в числах от 109 до 113?', a: 10));
+    res.add(QuestionItem(id: 'md_2', q: 'Сколько раз цифра 2 встречается в числах от 28 до 66?', a: 6));
+    res.add(QuestionItem(id: 'md_3', q: 'Сколько раз цифра 3 встречается в числах от 2 до 35?', a: 10));
+    res.add(QuestionItem(id: 'md_4', q: 'Сколько раз цифра 4 встречается в числах от 1 до 40?', a: 5));
+    res.add(QuestionItem(id: 'md_5', q: 'Сколько раз цифра 5 встречается в числах от 50 до 60?', a: 11));
+    res.add(QuestionItem(id: 'md_6', q: 'Сколько раз цифра 6 встречается в числах от 19 до 62?', a: 7));
+    res.add(QuestionItem(id: 'md_7', q: 'Сколько раз цифра 7 встречается в числах от 25 до 73?', a: 9));
+    res.add(QuestionItem(id: 'md_8', q: 'Сколько раз цифра 8 встречается в числах от 20 до 60?', a: 4));
+    res.add(QuestionItem(id: 'md_9', q: 'Сколько раз цифра 9 встречается в числах от 85 до 90?', a: 2));
     return res;
   }
 
@@ -239,12 +241,23 @@ class _HostScreenState extends State<HostScreen> {
           if (idx != -1) {
             _players[idx].socket = ws;
             _players[idx].id = pid;
-          } else if (_players.length < 15) {
+          } else if (_phase == 'LOBBY' && _players.length < 15) {
             final pm = PlayerModel(id: pid, name: name, stack: _startStack, socket: ws);
-            pm.folded = _phase != 'LOBBY';
             _players.add(pm);
+          } else {
+            ws.add(jsonEncode({
+            'chipMode': _chipMode, 'sb': _sb, 'roundNum': _roundNum, 'phase': _phase,
+            'phaseTitle': phaseTitles[_phase] ?? _phase, 'pot': _pot, 'currentBet': _currentBet,
+            'isMyTurn': false, 'turnName': _turnIdx >= 0 ? _players[_turnIdx].name : '',
+            'activeQId': null, 'myQuestions': [], 'myDrafts': {},
+            'myFolded': true, 'myStack': 0, 'myBet': 0, 'isSpectator': true,
+            'players': _players.map((pl) => {'id': pl.id, 'name': pl.name, 'stack': pl.stack, 'bet': pl.bet, 'folded': pl.folded, 'stood': pl.stood, 'qCount': pl.questions.length, 'openedCount': pl.openedCount, 'realSum': pl.realSum, 'busted': pl.busted}).toList(),
+            'winnerIds': _winnerIds,
+            }));
+          return;
           }
-          _broadcast();
+        _broadcast();
+
         } else if (type == 'DRAFT') {
           final p = _players.firstWhere((e) => e.id == pid);
           p.drafts[msg['qId']] = msg['val'];
@@ -277,8 +290,11 @@ class _HostScreenState extends State<HostScreen> {
     _dealerIdx = (_dealerIdx + 1) % _players.length;
     _pot = 0;
     _currentBet = 0;
+    _potPaid = false;
+    _winnerIds = [];
     for (var p in _players) {
       p.bet = 0;
+      p.roundContrib = 0;
       p.folded = (_chipMode == 'virtual' && p.stack <= 0);
       p.stood = false;
       p.openedCount = 0;
@@ -286,12 +302,17 @@ class _HostScreenState extends State<HostScreen> {
       p.drafts = {};
       p.answeredCurrent = false;
     }
-    if (_chipMode == 'virtual' && _players.where((p) => !p.folded).length >= 2) {
-      if (_roundNum > 1 && (_roundNum - 1) % _players.length == 0) _sb += _sbStep;
-      _postBlind((_dealerIdx + 1) % _players.length, _sb);
-      _postBlind((_dealerIdx + 2) % _players.length, _sb * 2);
-      _currentBet = _sb * 2;
-    }
+    final activeCount = _players.where((p) => !p.folded).length;
+    if (activeCount < 2) return;
+      if (_chipMode == 'virtual') {
+        if (_roundNum > 1 && (_roundNum - 1) % activeCount == 0) _sb += _sbStep;
+          _dealerIdx = _findNext(_dealerIdx, (p) => !p.folded);
+          final sbIdx = _findNext((_dealerIdx + 1) % _players.length, (p) => !p.folded);
+          final bbIdx = _findNext((sbIdx + 1) % _players.length, (p) => !p.folded);
+          _postBlind(sbIdx, _sb);
+          _postBlind(bbIdx, _sb * 2);
+          _currentBet = max(_players[sbIdx].bet, _players[bbIdx].bet);
+          }
     final q1 = _drawQuestion();
     _firstSharedAns = q1.a;
     _activeQuestion = q1;
@@ -344,8 +365,10 @@ class _HostScreenState extends State<HostScreen> {
     final actual = min(p.stack, amount);
     p.stack -= actual;
     p.bet += actual;
+    p.roundContrib += actual;
     _pot += actual;
   }
+
 
   int _findNext(int start, bool Function(PlayerModel) pred) {
     for (int i = 0; i < _players.length; i++) {
@@ -411,26 +434,29 @@ class _HostScreenState extends State<HostScreen> {
       if (action == 'FOLD') {
         p.folded = true;
         p.actedInBet = true;
-      } else if (action == 'CALL') {
-        final actual = min(p.stack, max(0, _currentBet - p.bet));
-        p.stack -= actual;
-        p.bet += actual;
-        _pot += actual;
-        p.actedInBet = true;
-      } else if (action == 'RAISE') {
-        final raiseTo = max(_currentBet + _sb * 2, amount);
-        final actual = min(p.stack, max(0, raiseTo - p.bet));
-        p.stack -= actual;
-        p.bet += actual;
-        _pot += actual;
-        if (p.bet > _currentBet) {
-          _currentBet = p.bet;
-          for (var x in _players) {
-            if (!x.folded && x.stack > 0) x.actedInBet = false;
+          } else if (action == 'CALL') {
+            final actual = min(p.stack, max(0, _currentBet - p.bet));
+            p.stack -= actual;
+            p.bet += actual;
+            p.roundContrib += actual;
+            _pot += actual;
+            p.actedInBet = true;
+          } else if (action == 'RAISE' || action == 'ALLIN') {
+            final raiseTo = action == 'ALLIN' ? (p.bet + p.stack) : max(_currentBet + _sb * 2, amount);
+            final actual = min(p.stack, max(0, raiseTo - p.bet));
+            p.stack -= actual;
+            p.bet += actual;
+            p.roundContrib += actual;
+            _pot += actual;
+            if (p.bet > _currentBet) {
+               _currentBet = p.bet;
+              for (var x in _players) {
+                if (!x.folded && x.stack > 0) x.actedInBet = false;
+              }
+            }
+            p.actedInBet = true;
           }
-        }
-        p.actedInBet = true;
-      }
+
       final alive = _players.where((x) => !x.folded).toList();
       if (alive.length <= 1) {
         _startShowdown();
@@ -453,14 +479,19 @@ class _HostScreenState extends State<HostScreen> {
       _startShowdown();
       return;
     }
-    if (_chipMode == 'virtual') {
+      if (_chipMode == 'virtual') {
+        final withChips = _players.where((x) => !x.folded && x.stack > 0).length;
+        if (withChips < 2) {
+          _startShowdown();
+        return;
+      }
       for (var p in _players) {
         p.actedInBet = false;
       }
       _turnIdx = _findNext((_dealerIdx + 1) % _players.length, (x) => !x.folded && x.stack > 0);
       if (_turnIdx == -1) {
         _startShowdown();
-        return;
+      return;
       }
     } else {
       _turnIdx = -1;
@@ -468,62 +499,97 @@ class _HostScreenState extends State<HostScreen> {
     _broadcast();
   }
 
-  void _revealShared() {
-    for (var p in _players) {
-      if (!p.folded && p.openedCount < 2 && p.questions.isNotEmpty) {
-        p.openedCount = min(2, p.questions.length);
-      }
-    }
-    _broadcast();
-  }
-
-  void _revealOne() {
-    for (var p in _players) {
-      if (!p.folded && p.openedCount < p.questions.length) {
-        p.openedCount++;
-        _broadcast();
-        return;
-      }
-    }
-  }
-
-  void _revealPlayer() {
-    for (var p in _players) {
-      if (!p.folded && p.openedCount < p.questions.length) {
-        p.openedCount = p.questions.length;
-        _broadcast();
-        return;
-      }
-    }
-  }
-
-  void _startShowdown() {
-    _phase = 'SHOWDOWN';
-    _activeQuestion = null;
-    _turnIdx = -1;
-    final alive = _players.where((p) => !p.folded).toList();
-    for (var p in alive) {
-      p.realSum = p.questions.fold(0, (s, q) => s + q.a);
-      p.busted = p.realSum > 21;
-    }
-    final valid = alive.where((p) => !p.busted).toList();
-    List<PlayerModel> winners = [];
-    if (valid.isNotEmpty) {
-      final best = valid.map((p) => p.realSum).reduce(max);
-      winners = valid.where((p) => p.realSum == best).toList();
-    } else if (alive.isNotEmpty) {
-      final minBust = alive.map((p) => p.realSum).reduce(min);
-      winners = alive.where((p) => p.realSum == minBust).toList();
-    }
-    _winnerIds = winners.map((w) => w.id).toList();
-    if (_chipMode == 'virtual' && winners.isNotEmpty && _pot > 0) {
-      final share = _pot ~/ winners.length;
-      for (var w in winners) {
-        w.stack += share;
-      }
-    }
-    _broadcast();
-  }
+void _checkAndPayPot() {
+if (_potPaid) return;
+if (_players.any((x) => !x.folded && x.openedCount < x.questions.length)) return;
+_potPaid = true;
+final alive = _players.where((p) => !p.folded).toList();
+if (alive.isEmpty) return;
+List getBest(List group) {
+final valid = group.where((p) => !p.busted).toList();
+if (valid.isNotEmpty) {
+final best = valid.map((p) => p.realSum).reduce(max);
+return valid.where((p) => p.realSum == best).toList();
+}
+final minBust = group.map((p) => p.realSum).reduce(min);
+return group.where((p) => p.realSum == minBust).toList();
+}
+final mainWinners = getBest(alive);
+_winnerIds = mainWinners.map((w) => w.id).toList();
+if (_chipMode == 'virtual' && _pot > 0) {
+final rem = <String, int>{for (var p in _players) p.id: p.roundContrib};
+while (true) {
+final activeContribs = rem.values.where((v) => v > 0).toList();
+if (activeContribs.isEmpty) break;
+final layer = activeContribs.reduce(min);
+int layerPot = 0;
+final contenders = [];
+for (var p in _players) {
+final c = rem[p.id] ?? 0;
+if (c > 0) {
+final take = min(c, layer);
+layerPot += take;
+rem[p.id] = c - take;
+if (!p.folded) contenders.add(p);
+}
+}
+final poolWinners = contenders.isNotEmpty ? getBest(contenders) : mainWinners;
+final share = layerPot ~/ poolWinners.length;
+int odd = layerPot % poolWinners.length;
+for (var w in poolWinners) {
+w.stack += share + (odd > 0 ? 1 : 0);
+if (odd > 0) odd--;
+}
+}
+}
+}
+void _revealNextShared() {
+final target = _players.any((x) => !x.folded && x.openedCount == 0 && x.questions.isNotEmpty) ? 1 : 2;
+for (var p in _players) {
+if (!p.folded && p.openedCount < target && p.questions.length >= target) {
+p.openedCount = target;
+}
+}
+_checkAndPayPot();
+_broadcast();
+}
+void _revealOne() {
+for (var p in _players) {
+if (!p.folded && p.openedCount < p.questions.length) {
+p.openedCount++;
+_checkAndPayPot();
+_broadcast();
+return;
+}
+}
+}
+void _revealPlayer() {
+for (var p in _players) {
+if (!p.folded && p.openedCount < p.questions.length) {
+p.openedCount = p.questions.length;
+_checkAndPayPot();
+_broadcast();
+return;
+}
+}
+}
+void _startShowdown() {
+_phase = 'SHOWDOWN';
+_activeQuestion = null;
+_turnIdx = -1;
+final alive = _players.where((p) => !p.folded).toList();
+for (var p in alive) {
+p.realSum = p.questions.fold(0, (s, q) => s + q.a);
+p.busted = p.realSum > 21;
+}
+if (alive.length <= 1) {
+for (var p in alive) {
+p.openedCount = p.questions.length;
+}
+_checkAndPayPot();
+}
+_broadcast();
+}
 
   void _broadcast() {
     setState(() {});
@@ -554,7 +620,7 @@ class _HostScreenState extends State<HostScreen> {
         'phaseTitle': phaseTitles[_phase] ?? _phase, 'pot': _pot, 'currentBet': _currentBet,
         'isMyTurn': i == _turnIdx, 'turnName': _turnIdx >= 0 ? _players[_turnIdx].name : '',
         'activeQId': _activeQuestion?.id, 'myQuestions': myQs, 'myDrafts': p.drafts,
-        'myFolded': p.folded, 'myStack': p.stack, 'myBet': p.bet,
+        'myFolded': p.folded, 'myStack': p.stack, 'myBet': p.bet, 'potPaid': _potPaid,
         'players': safePlayers, 'winnerIds': allDone ? _winnerIds : [],
       }));
     }
@@ -779,20 +845,40 @@ class _HostScreenState extends State<HostScreen> {
                 );
               }),
 
-                    if (_players.any((x) => !x.folded && x.openedCount < 2 && x.questions.isNotEmpty))
-                      ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF3B82F6), foregroundColor: Colors.white), onPressed: _revealShared, child: const Text('Открыть общие вопросы (всем)', style: TextStyle(fontWeight: FontWeight.bold))),
-                      Row(children: [
-                      Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.black), onPressed: _revealOne, child: const Text('1 вопрос', style: TextStyle(fontWeight: FontWeight.bold)))),
-                      const SizedBox(width: 8),
-                      Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF06B6D4), foregroundColor: Colors.black), onPressed: _revealPlayer, child: const Text('Весь игрок', style: TextStyle(fontWeight: FontWeight.bold)))),
-                      ]),
-                    ],
-                  if (!_players.any((x) => !x.folded && x.openedCount < x.questions.length) && _winnerIds.isNotEmpty)
-                    Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text('Победитель: ' + _players.where((x) => _winnerIds.contains(x.id)).map((x) => x.name + ' (' + x.realSum.toString() + ')').join(', '), textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.greenAccent)),
-                    ),
-                  ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black), onPressed: _startRound, child: const Text('Следующий раунд', style: TextStyle(fontWeight: FontWeight.bold))),
+if (_players.any((x) => !x.folded && x.openedCount < 2 && x.questions.isNotEmpty))
+ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF3B82F6), foregroundColor: Colors.white),
+onPressed: _revealNextShared,
+child: Text(_players.any((x) => !x.folded && x.openedCount == 0 && x.questions.isNotEmpty) ? 'Открыть 1-й общий вопрос (всем)' : 'Открыть 2-й общий вопрос (всем)', style: const TextStyle(fontWeight: FontWeight.bold)),
+),
+Row(children: [
+Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.black), onPressed: _revealOne, child: const Text('1 вопрос', style: TextStyle(fontWeight: FontWeight.bold)))),
+const SizedBox(width: 8),
+Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF06B6D4), foregroundColor: Colors.black), onPressed: _revealPlayer, child: const Text('Весь игрок', style: TextStyle(fontWeight: FontWeight.bold)))),
+]),
+],
+if (!_players.any((x) => !x.folded && x.openedCount < x.questions.length) && _winnerIds.isNotEmpty)
+Padding(
+padding: const EdgeInsets.only(bottom: 8),
+child: Text('Победитель раунда: ' + _players.where((x) => _winnerIds.contains(x.id)).map((x) => x.name + ' (' + x.realSum.toString() + ')').join(', '), textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Colors.greenAccent)),
+),
+if (!_players.any((x) => !x.folded && x.openedCount < x.questions.length) && _chipMode == 'virtual' && _players.where((x) => x.stack > 0).length < 2) ...[
+Padding(
+padding: const EdgeInsets.only(bottom: 8),
+child: Text('Игра завершена! Победитель: ' + (_players.where((x) => x.stack > 0).isNotEmpty ? _players.firstWhere((x) => x.stack > 0).name : ''), textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Colors.amber)),
+),
+ElevatedButton(
+style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.black),
+onPressed: () {
+for (var pl in _players) { pl.stack = _startStack; pl.folded = false; }
+_roundNum = 0;
+_phase = 'LOBBY';
+_broadcast();
+},
+child: const Text('Заново (сбросить стеки)', style: TextStyle(fontWeight: FontWeight.bold)),
+),
+] else
+ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFF59E0B), foregroundColor: Colors.black), onPressed: _startRound, child: const Text('Следующий раунд', style: TextStyle(fontWeight: FontWeight.bold))),
                  ],
               ],
             ),
@@ -806,7 +892,9 @@ class _HostScreenState extends State<HostScreen> {
           final isWin = _phase == 'SHOWDOWN' && _winnerIds.contains(p.id);
           final isNextRev = _phase == 'SHOWDOWN' && !p.folded && p.questions.length > p.openedCount && _players.indexWhere((x) => !x.folded && x.questions.length > x.openedCount) == idx;
           String status = '';
-          if (p.folded) status = 'ПАС';
+          if (_chipMode == 'virtual' && p.stack <= 0 && (_phase != 'SHOWDOWN' || _potPaid)) status = 'ВЫБЫЛ';
+            else if (p.folded) status = 'ПАС';
+
           else if (_phase == 'SHOWDOWN') {
             final allOpen = p.openedCount >= p.questions.length;
             status = allOpen ? 'Сумма: ${p.realSum}${isWin ? " 🏆" : ""}' : 'Открыто ${p.openedCount}/${p.questions.length}';
@@ -892,7 +980,8 @@ ${l}div id="padCard" class="card hide"${g}${l}div style="margin-bottom:8px;font-
 ${l}div id="drawCard" class="card hide"${g}${l}div style="margin-bottom:8px;font-weight:700"${g}Добор вопросов:${l}/div${g}${l}div class="row"${g}${l}button class="btn acc" onclick="act('DRAW_MORE')"${g}+ Ещё${l}/button${g}${l}button class="btn grn" onclick="act('STAND')"${g}Хватит${l}/button${g}${l}/div${g}${l}/div${g}
 ${l}div id="betCard" class="card hide"${g}
 ${l}div id="vBet"${g}${l}div class="row"${g}${l}button class="btn red" onclick="act('FOLD')"${g}Фолд${l}/button${g}${l}button class="btn grn" id="callBtn" onclick="act('CALL')"${g}Колл${l}/button${g}${l}/div${g}
-${l}div class="row"${g}${l}input id="rInp" type="number" style="margin:0"${g}${l}button class="btn acc" style="margin:0" onclick="act('RAISE',+document.getElementById('rInp').value)"${g}Рейз${l}/button${g}${l}/div${g}${l}/div${g}
+${l}div id="rRow" class="row" style="margin-bottom:8px"${g}${l}input id="rInp" type="number" style="margin:0"${g}${l}button class="btn acc" style="margin:0" onclick="act('RAISE',+document.getElementById('rInp').value)"${g}Рейз${l}/button${g}${l}/div${g}
+${l}button class="btn acc" style="background:#f97316;color:#fff" id="allInBtn" onclick="act('ALLIN')"${g}Ва-банк (All-in)${l}/button${g}${l}/div${g}
 ${l}div id="rBet" class="hide"${g}${l}button class="btn red" onclick="act('FOLD')"${g}Я спасовал${l}/button${g}${l}/div${g}
 ${l}/div${g}
 ${l}div id="qCard" class="card hide"${g}${l}div style="margin-bottom:8px;font-weight:700"${g}Мои вопросы (черновик: ${l}span id="dSum"${g}0${l}/span${g}):${l}/div${g}${l}div id="qList"${g}${l}/div${g}${l}/div${g}
@@ -916,7 +1005,10 @@ function render(s){
 document.getElementById('pStack').textContent=s.chipMode=='virtual'?('Стек: '+s.myStack):'';
 const pot=document.getElementById('pot');
 if(s.chipMode=='virtual'&&s.phase!='LOBBY'){pot.classList.remove('hide');pot.textContent='Банк: '+s.pot+' | Ставка: '+s.currentBet;}else pot.classList.add('hide');
-document.getElementById('st').textContent=s.myFolded?'Вы спасовали':(s.phase=='LOBBY'?'Ожидание игроков...':(s.isMyTurn?'ВАШ ХОД!':(s.phaseTitle||s.phase)));
+const isLost=s.chipMode=='virtual'&&s.myStack<=0&&(s.phase!='SHOWDOWN'||s.potPaid)&&!s.isSpectator;
+const stEl=document.getElementById('st');
+stEl.style.color=isLost?'#ef4444':'#f59e0b';
+stEl.textContent=s.isSpectator?'Режим зрителя':(isLost?'ВЫ ПРОИГРАЛИ (фишки закончились)':(s.myFolded?'Вы спасовали':(s.phase=='LOBBY'?'Ожидание игроков...':(s.isMyTurn?'ВАШ ХОД!':(s.phaseTitle||s.phase)))));
 if(s.activeQId&&s.activeQId!==lastQ){lastQ=s.activeQId;selQ=s.activeQId;}
 const qc=document.getElementById('qCard'),ql=document.getElementById('qList');
 if(s.myQuestions.length){
@@ -954,7 +1046,8 @@ document.getElementById('dSum').textContent=ds;
 }else qc.classList.add('hide');
 setPad(selQ||s.activeQId,s);document.getElementById('drawCard').classList.toggle('hide',!(!s.myFolded&&s.phase=='DRAW'&&s.isMyTurn&&!(s.activeQId&&!s.myDrafts[s.activeQId])));
 const bc=document.getElementById('betCard');
-if(!s.myFolded&&s.phase=='BETTING'){bc.classList.remove('hide');document.getElementById('vBet').classList.toggle('hide',s.chipMode!='virtual'||!s.isMyTurn);document.getElementById('rBet').classList.toggle('hide',s.chipMode=='virtual');if(s.chipMode=='virtual'&&s.isMyTurn){const tc=Math.max(0,s.currentBet-s.myBet);document.getElementById('callBtn').textContent=tc?('Колл ('+tc+')'):'Чек';document.getElementById('rInp').value=s.currentBet+s.sb*2;}}else bc.classList.add('hide');
+if(!s.myFolded&&s.phase=='BETTING'){bc.classList.remove('hide');document.getElementById('vBet').classList.toggle('hide',s.chipMode!='virtual'||!s.isMyTurn);document.getElementById('rBet').classList.toggle('hide',s.chipMode=='virtual');
+if(s.chipMode=='virtual'&&s.isMyTurn){const tc=Math.max(0,s.currentBet-s.myBet);const canRaise=(s.myStack+s.myBet)>s.currentBet;document.getElementById('callBtn').textContent=tc>=s.myStack?('Колл / Ва-банк ('+s.myStack+')'):(tc?('Колл ('+tc+')'):'Чек');document.getElementById('rRow').classList.toggle('hide',!canRaise);document.getElementById('allInBtn').classList.toggle('hide',tc>=s.myStack);document.getElementById('rInp').value=Math.min(s.myStack+s.myBet,s.currentBet+s.sb*2);}
 const sc=document.getElementById('sdCard'),sl=document.getElementById('sdList');
 if(s.phase=='SHOWDOWN'){
   sc.classList.remove('hide');sl.innerHTML='';
