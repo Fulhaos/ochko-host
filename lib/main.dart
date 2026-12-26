@@ -442,7 +442,13 @@ class _HostScreenState extends State<HostScreen> {
             _pot += actual;
             p.actedInBet = true;
           } else if (action == 'RAISE' || action == 'ALLIN') {
-            final raiseTo = action == 'ALLIN' ? (p.bet + p.stack) : max(_currentBet + _sb * 2, amount);
+            int maxOpp = 0;
+            for (var x in _players) {
+              if (x.id != p.id && !x.folded && (x.bet + x.stack) > maxOpp) maxOpp = x.bet + x.stack;
+            }
+            final effectiveCap = maxOpp > 0 ? min(p.bet + p.stack, maxOpp) : (p.bet + p.stack);
+            final raiseTo = action == 'ALLIN' ? effectiveCap : min(effectiveCap, max(_currentBet + _sb * 2, amount));
+
             final actual = min(p.stack, max(0, raiseTo - p.bet));
             p.stack -= actual;
             p.bet += actual;
@@ -1009,7 +1015,7 @@ function render(s){
 document.getElementById('pStack').textContent=s.chipMode=='virtual'?('Стек: '+s.myStack):'';
 const pot=document.getElementById('pot');
 if(s.chipMode=='virtual'&&s.phase!='LOBBY'){pot.classList.remove('hide');pot.textContent='Банк: '+s.pot+' | Ставка: '+s.currentBet;}else pot.classList.add('hide');
-const isLost=s.chipMode=='virtual'&&s.myStack<=0&&(s.phase!='SHOWDOWN'||s.potPaid)&&!s.isSpectator;
+const isLost=s.chipMode=='virtual'&&s.myStack<=0&&((s.phase=='SHOWDOWN'&&s.potPaid)||s.phase=='LOBBY'||(s.myFolded&&s.roundNum>0))&&!s.isSpectator;
 const stEl=document.getElementById('st');
 stEl.style.color=isLost?'#ef4444':'#f59e0b';
 stEl.textContent=s.isSpectator?'Режим зрителя':(isLost?'ВЫ ПРОИГРАЛИ (фишки закончились)':(s.myFolded?'Вы спасовали':(s.phase=='LOBBY'?'Ожидание игроков...':(s.isMyTurn?'ВАШ ХОД!':(s.phaseTitle||s.phase)))));
@@ -1051,7 +1057,10 @@ document.getElementById('dSum').textContent=ds;
 setPad(selQ||s.activeQId,s);document.getElementById('drawCard').classList.toggle('hide',!(!s.myFolded&&s.phase=='DRAW'&&s.isMyTurn&&!(s.activeQId&&!s.myDrafts[s.activeQId])));
 const bc=document.getElementById('betCard');
 if(!s.myFolded&&s.phase=='BETTING'){bc.classList.remove('hide');document.getElementById('vBet').classList.toggle('hide',s.chipMode!='virtual'||!s.isMyTurn);document.getElementById('rBet').classList.toggle('hide',s.chipMode=='virtual');
-if(s.chipMode=='virtual'&&s.isMyTurn){const tc=Math.max(0,s.currentBet-s.myBet);const canRaise=(s.myStack+s.myBet)>s.currentBet;document.getElementById('callBtn').textContent=tc>=s.myStack?('Колл / Ва-банк ('+s.myStack+')'):(tc?('Колл ('+tc+')'):'Чек');document.getElementById('rRow').classList.toggle('hide',!canRaise);document.getElementById('allInBtn').classList.toggle('hide',tc>=s.myStack);document.getElementById('rInp').value=Math.min(s.myStack+s.myBet,s.currentBet+s.sb*2);}}else bc.classList.add('hide');
+if(s.chipMode=='virtual'&&s.isMyTurn){const tc=Math.max(0,s.currentBet-s.myBet);const canRaise=(s.myStack+s.myBet)>s.currentBet;document.getElementById('callBtn').textContent=tc>=s.myStack?('Колл / Ва-банк ('+s.myStack+')'):(tc?('Колл ('+tc+')'):'Чек');let maxOpp=0;s.players.forEach(p=>{if(!p.folded&&p.name!==localStorage.getItem('ochko_name')&&(p.bet+p.stack)>maxOpp)maxOpp=p.bet+p.stack;});
+const effMax=maxOpp>0?Math.min(s.myStack+s.myBet,maxOpp):(s.myStack+s.myBet);
+const realCanRaise=effMax>s.currentBet;
+document.getElementById('rRow').classList.toggle('hide',!realCanRaise);document.getElementById('allInBtn').classList.toggle('hide',tc>=s.myStack||!realCanRaise);document.getElementById('allInBtn').textContent='Ва-банк ('+(effMax-s.myBet)+')';document.getElementById('rInp').value=Math.min(effMax,s.currentBet+s.sb*2);}}else bc.classList.add('hide');
 const sc=document.getElementById('sdCard'),sl=document.getElementById('sdList');
 if(s.phase=='SHOWDOWN'){
   sc.classList.remove('hide');sl.innerHTML='';
