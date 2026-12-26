@@ -1047,7 +1047,7 @@ document.getElementById('dSum').textContent=ds;
 setPad(selQ||s.activeQId,s);document.getElementById('drawCard').classList.toggle('hide',!(!s.myFolded&&s.phase=='DRAW'&&s.isMyTurn&&!(s.activeQId&&!s.myDrafts[s.activeQId])));
 const bc=document.getElementById('betCard');
 if(!s.myFolded&&s.phase=='BETTING'){bc.classList.remove('hide');document.getElementById('vBet').classList.toggle('hide',s.chipMode!='virtual'||!s.isMyTurn);document.getElementById('rBet').classList.toggle('hide',s.chipMode=='virtual');
-if(s.chipMode=='virtual'&&s.isMyTurn){const tc=Math.max(0,s.currentBet-s.myBet);const canRaise=(s.myStack+s.myBet)>s.currentBet;document.getElementById('callBtn').textContent=tc>=s.myStack?('Колл / Ва-банк ('+s.myStack+')'):(tc?('Колл ('+tc+')'):'Чек');document.getElementById('rRow').classList.toggle('hide',!canRaise);document.getElementById('allInBtn').classList.toggle('hide',tc>=s.myStack);document.getElementById('rInp').value=Math.min(s.myStack+s.myBet,s.currentBet+s.sb*2);}
+if(s.chipMode=='virtual'&&s.isMyTurn){const tc=Math.max(0,s.currentBet-s.myBet);const canRaise=(s.myStack+s.myBet)>s.currentBet;document.getElementById('callBtn').textContent=tc>=s.myStack?('Колл / Ва-банк ('+s.myStack+')'):(tc?('Колл ('+tc+')'):'Чек');document.getElementById('rRow').classList.toggle('hide',!canRaise);document.getElementById('allInBtn').classList.toggle('hide',tc>=s.myStack);document.getElementById('rInp').value=Math.min(s.myStack+s.myBet,s.currentBet+s.sb*2);}}else bc.classList.add('hide');
 const sc=document.getElementById('sdCard'),sl=document.getElementById('sdList');
 if(s.phase=='SHOWDOWN'){
   sc.classList.remove('hide');sl.innerHTML='';
