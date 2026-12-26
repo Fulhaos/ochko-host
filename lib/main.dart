@@ -506,16 +506,20 @@ class _HostScreenState extends State<HostScreen> {
     final alive = _players.where((p) => !p.folded).toList();
     if (alive.isEmpty) return;
     List getBest(List group) {
-      final valid = group.where((p) => !p.busted).toList();
+      final typed = group.cast().toList();
+      final valid = typed.where((p) => !p.busted).toList();
       if (valid.isNotEmpty) {
-        final best = valid.map((p) => p.realSum).reduce(max);
-        return valid.where((p) => p.realSum == best).toList();
-      }
-      final minBust = group.map((p) => p.realSum).reduce(min);
-      return group.where((p) => p.realSum == minBust).toList();
+        int best = valid.first.realSum;
+        for (var p in valid) { if (p.realSum > best) best = p.realSum; }
+      return valid.where((p) => p.realSum == best).toList();
     }
-final mainWinners = getBest(alive);
-_winnerIds = mainWinners.map((w) => w.id).toList();
+    int minBust = typed.first.realSum;
+    for (var p in typed) { if (p.realSum < minBust) minBust = p.realSum; }
+    return typed.where((p) => p.realSum == minBust).toList();
+  }
+  final mainWinners = getBest(alive);
+  _winnerIds = mainWinners.map((w) => w.id.toString()).toList();
+
 if (_chipMode == 'virtual' && _pot > 0) {
 final rem = <String, int>{for (var p in _players) p.id: p.roundContrib};
 while (true) {
