@@ -499,21 +499,21 @@ class _HostScreenState extends State<HostScreen> {
     _broadcast();
   }
 
-void _checkAndPayPot() {
-if (_potPaid) return;
-if (_players.any((x) => !x.folded && x.openedCount < x.questions.length)) return;
-_potPaid = true;
-final alive = _players.where((p) => !p.folded).toList();
-if (alive.isEmpty) return;
-List getBest(List group) {
-final valid = group.where((p) => !p.busted).toList();
-if (valid.isNotEmpty) {
-final best = valid.map((p) => p.realSum).reduce(max);
-return valid.where((p) => p.realSum == best).toList();
-}
-final minBust = group.map((p) => p.realSum).reduce(min);
-return group.where((p) => p.realSum == minBust).toList();
-}
+  void _checkAndPayPot() {
+    if (_potPaid) return;
+    if (_players.any((x) => !x.folded && x.openedCount < x.questions.length)) return;
+    _potPaid = true;
+    final alive = _players.where((p) => !p.folded).toList();
+    if (alive.isEmpty) return;
+    List getBest(List group) {
+      final valid = group.where((p) => !p.busted).toList();
+      if (valid.isNotEmpty) {
+        final best = valid.map((p) => p.realSum).reduce(max);
+        return valid.where((p) => p.realSum == best).toList();
+      }
+      final minBust = group.map((p) => p.realSum).reduce(min);
+      return group.where((p) => p.realSum == minBust).toList();
+    }
 final mainWinners = getBest(alive);
 _winnerIds = mainWinners.map((w) => w.id).toList();
 if (_chipMode == 'virtual' && _pot > 0) {
